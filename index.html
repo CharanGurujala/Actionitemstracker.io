@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>CDH Action Item Tracker</title>
+<title>Action Tracker</title>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
@@ -17,6 +17,7 @@
   --navy-light: #1F3864;
   --accent: #2E6BE6;
   --accent-hover: #1A56D6;
+  --accent-soft: #EAF1FE;
   --surface: #F5F7FA;
   --surface-card: #FFFFFF;
   --border: #DDE3ED;
@@ -30,6 +31,7 @@
   --open-bg: #DEEAF1;     --open-fg: #185FA5;
   --closed-bg: #E2EFDA;   --closed-fg: #375623;
   --blocked-bg: #FCEBEB;  --blocked-fg: #A32D2D;
+  --overdue-bg: #FCEBEB;  --overdue-fg: #A32D2D;
   --radius: 8px;
   --shadow: 0 1px 3px rgba(15,33,64,0.08), 0 4px 16px rgba(15,33,64,0.06);
 }
@@ -50,7 +52,7 @@ body {
   border-bottom: 1px solid rgba(255,255,255,0.08);
 }
 .header-inner {
-  max-width: 1400px;
+  max-width: 1500px;
   margin: 0 auto;
   display: flex;
   align-items: center;
@@ -84,10 +86,10 @@ body {
 .btn-danger:hover { background: #A00000; }
 
 /* MAIN */
-.main { max-width: 1400px; margin: 0 auto; padding: 28px 32px; }
+.main { max-width: 1500px; margin: 0 auto; padding: 28px 32px; }
 
 /* STATS ROW */
-.stats-row { display: grid; grid-template-columns: repeat(4,1fr); gap: 16px; margin-bottom: 24px; }
+.stats-row { display: grid; grid-template-columns: repeat(5,1fr); gap: 16px; margin-bottom: 24px; }
 .stat-card {
   background: var(--surface-card);
   border: 1px solid var(--border);
@@ -103,6 +105,7 @@ body {
 .stat-card.open-c::before { background: #185FA5; }
 .stat-card.blocked-c::before { background: #A32D2D; }
 .stat-card.critical-c::before { background: #7B0000; }
+.stat-card.overdue-c::before { background: #E97132; }
 .stat-label { font-size: 11px; font-weight: 500; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; }
 .stat-value { font-size: 32px; font-weight: 700; color: var(--text-primary); margin: 4px 0 0; font-family: 'JetBrains Mono', monospace; }
 .stat-sub { font-size: 12px; color: var(--text-secondary); margin-top: 2px; }
@@ -121,7 +124,7 @@ body {
 .panel.active { display: block; }
 
 /* CHARTS GRID */
-.charts-grid { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 20px; margin-bottom: 24px; }
+.charts-grid { display: grid; grid-template-columns: repeat(4,1fr); gap: 20px; margin-bottom: 20px; }
 .chart-card {
   background: var(--surface-card);
   border: 1px solid var(--border);
@@ -156,6 +159,7 @@ select.filter-sel {
   border-radius: var(--radius); font-size: 13px;
   color: var(--text-primary); background: var(--surface-card);
   cursor: pointer; outline: none; font-family: 'Inter', sans-serif;
+  max-width: 160px;
 }
 select.filter-sel:focus { border-color: var(--accent); }
 .toolbar-right { display: flex; gap: 8px; }
@@ -166,9 +170,9 @@ select.filter-sel:focus { border-color: var(--accent); }
   border: 1px solid var(--border);
   border-radius: var(--radius);
   box-shadow: var(--shadow);
-  overflow: hidden;
+  overflow-x: auto;
 }
-table { width: 100%; border-collapse: collapse; table-layout: fixed; }
+table { width: 100%; border-collapse: collapse; table-layout: fixed; min-width: 1100px; }
 thead th {
   background: var(--navy);
   color: rgba(255,255,255,0.85);
@@ -182,10 +186,18 @@ thead th:hover { background: var(--navy-mid); }
 tbody tr { border-bottom: 1px solid var(--border); transition: background 0.1s; }
 tbody tr:last-child { border-bottom: none; }
 tbody tr:hover { background: #F8FAFD; }
+tbody tr.is-overdue { box-shadow: inset 3px 0 0 var(--overdue-fg); }
 td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
 .td-num { color: var(--text-muted); font-family: 'JetBrains Mono', monospace; font-size: 12px; width: 40px; }
 .td-title { font-weight: 500; }
-.td-desc { font-size: 11px; color: var(--text-secondary); margin-top: 3px; line-height: 1.4; }
+.td-meta { font-size: 11px; color: var(--text-muted); margin-top: 3px; }
+.td-notes { font-size: 12px; color: var(--text-secondary); }
+.tag-pill { display:inline-block; font-size:12px; color:var(--text-secondary); background:var(--surface); border:1px solid var(--border); border-radius:20px; padding:2px 8px; max-width:100%; overflow:hidden; text-overflow:ellipsis; white-space:nowrap; }
+.tag-pill.project { color: var(--accent); background: var(--accent-soft); border-color: #C9DBFB; font-weight:500; }
+.due-cell { font-family:'JetBrains Mono', monospace; font-size:12px; }
+.due-cell.overdue { color: var(--overdue-fg); font-weight: 700; }
+.due-cell.soon { color: #B8590A; font-weight: 600; }
+.due-cell.none { color: var(--text-muted); font-family: 'Inter', sans-serif; }
 
 /* BADGES */
 .badge {
@@ -217,14 +229,16 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
 .inline-input:focus { outline: none; border-color: var(--accent); }
 
 /* COL WIDTHS */
-.col-num  { width: 42px; }
-.col-item { width: 28%; }
-.col-area { width: 12%; }
-.col-pri  { width: 10%; }
-.col-stat { width: 11%; }
-.col-owner{ width: 13%; }
-.col-notes{ width: 20%; }
-.col-act  { width: 80px; }
+.col-num  { width: 3%; }
+.col-item { width: 19%; }
+.col-project { width: 12%; }
+.col-area { width: 10%; }
+.col-pri  { width: 9%; }
+.col-stat { width: 9%; }
+.col-owner{ width: 12%; }
+.col-due  { width: 9%; }
+.col-notes{ width: 17%; }
+.col-act  { width: 90px; }
 
 /* ROW ACTIONS */
 .row-actions { display: flex; gap: 6px; }
@@ -246,14 +260,15 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
 .overlay.open { display: flex; }
 .modal {
   background: #fff; border-radius: 12px;
-  width: 560px; max-width: 95vw;
+  width: 600px; max-width: 95vw;
+  max-height: 90vh; overflow-y: auto;
   box-shadow: 0 20px 60px rgba(15,33,64,0.25);
-  overflow: hidden;
 }
 .modal-header {
   background: var(--navy);
   padding: 18px 24px;
   display: flex; align-items: center; justify-content: space-between;
+  position: sticky; top: 0; z-index: 1;
 }
 .modal-header h3 { color: #fff; font-size: 15px; font-weight: 600; }
 .modal-close { background: none; border: none; color: rgba(255,255,255,0.6); font-size: 20px; cursor: pointer; line-height: 1; }
@@ -261,6 +276,7 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
 .modal-body { padding: 24px; }
 .form-row { margin-bottom: 16px; }
 .form-label { font-size: 12px; font-weight: 500; color: var(--text-secondary); margin-bottom: 5px; display: block; text-transform: uppercase; letter-spacing: 0.04em; }
+.form-hint { font-size: 11px; color: var(--text-muted); margin-top: 4px; }
 .form-input, .form-select, .form-textarea {
   width: 100%; padding: 9px 12px;
   border: 1px solid var(--border); border-radius: var(--radius);
@@ -270,11 +286,14 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
 .form-input:focus, .form-select:focus, .form-textarea:focus { border-color: var(--accent); }
 .form-textarea { resize: vertical; min-height: 72px; }
 .form-row-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+.form-row-3 { display: grid; grid-template-columns: 1fr 1fr 1fr; gap: 16px; }
 .modal-footer {
   padding: 16px 24px;
   border-top: 1px solid var(--border);
-  display: flex; justify-content: flex-end; gap: 8px;
+  display: flex; justify-content: space-between; align-items: center; gap: 8px;
 }
+.modal-footer-meta { font-size: 11px; color: var(--text-muted); }
+.modal-footer-actions { display: flex; gap: 8px; }
 
 /* EMPTY STATE */
 .empty-state { text-align: center; padding: 48px 20px; color: var(--text-muted); }
@@ -296,9 +315,40 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
 /* NO RESULTS */
 .no-results { text-align: center; padding: 32px; color: var(--text-muted); font-size: 14px; }
 
-@media (max-width: 900px) {
+/* KANBAN BOARD */
+.board { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; align-items: start; }
+.board-col {
+  background: #EEF1F6;
+  border: 1px solid var(--border);
+  border-radius: 10px;
+  padding: 12px;
+  min-height: 140px;
+  transition: background 0.15s;
+}
+.board-col.drag-over { background: var(--accent-soft); border-color: var(--accent); }
+.board-col-head { display:flex; align-items:center; justify-content:space-between; padding: 4px 6px 12px; }
+.board-col-title { font-size: 13px; font-weight: 700; color: var(--text-primary); display:flex; align-items:center; gap:8px; }
+.board-col-dot { width:9px; height:9px; border-radius:50%; }
+.board-col-count { font-size: 11px; font-weight: 600; color: var(--text-secondary); background: #fff; border:1px solid var(--border); border-radius: 12px; padding: 1px 8px; }
+.board-cards { display: flex; flex-direction: column; gap: 10px; }
+.board-card {
+  background: #fff; border: 1px solid var(--border); border-radius: 8px;
+  padding: 12px 14px; box-shadow: var(--shadow); cursor: grab;
+  transition: transform 0.1s, box-shadow 0.1s;
+}
+.board-card:hover { box-shadow: 0 4px 14px rgba(15,33,64,0.12); }
+.board-card.dragging { opacity: 0.4; }
+.board-card-title { font-size: 13px; font-weight: 600; color: var(--text-primary); margin-bottom: 8px; line-height:1.35; }
+.board-card-tags { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+.board-card-foot { display: flex; align-items: center; justify-content: space-between; font-size: 11px; color: var(--text-secondary); }
+.board-card-owner { display:flex; align-items:center; gap:6px; }
+.board-avatar { width:20px; height:20px; border-radius:50%; background:var(--accent); color:#fff; font-size:10px; font-weight:700; display:flex; align-items:center; justify-content:center; flex-shrink:0; }
+.board-empty { text-align:center; color: var(--text-muted); font-size: 12px; padding: 20px 8px; }
+
+@media (max-width: 1100px) {
   .charts-grid { grid-template-columns: 1fr 1fr; }
-  .stats-row { grid-template-columns: repeat(2,1fr); }
+  .stats-row { grid-template-columns: repeat(3,1fr); }
+  .board { grid-template-columns: 1fr; }
 }
 @media (max-width: 600px) {
   .main { padding: 16px; }
@@ -315,8 +365,8 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
     <div class="brand">
       <div class="brand-icon">📋</div>
       <div>
-        <div class="brand-name">CDH Action Tracker</div>
-        <div class="brand-sub">NationsBenefits · FSA Store Leadership</div>
+        <div class="brand-name">Action Tracker</div>
+        <div class="brand-sub">NationsBenefits · FSA Store & CDH Leadership</div>
       </div>
     </div>
     <div class="header-actions">
@@ -352,11 +402,17 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
       <div class="stat-value" id="s-critical">0</div>
       <div class="stat-sub">highest priority</div>
     </div>
+    <div class="stat-card overdue-c">
+      <div class="stat-label">Overdue</div>
+      <div class="stat-value" id="s-overdue">0</div>
+      <div class="stat-sub">past due date</div>
+    </div>
   </div>
 
   <!-- TABS -->
   <div class="tabs">
     <button class="tab active" onclick="switchTab('table',this)">📋 Action Items</button>
+    <button class="tab" onclick="switchTab('board',this)">🗂 Board</button>
     <button class="tab" onclick="switchTab('charts',this)">📊 Analytics</button>
   </div>
 
@@ -368,12 +424,11 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
           <span class="search-icon">🔍</span>
           <input type="text" id="search" placeholder="Search items…" oninput="renderTable()">
         </div>
+        <select class="filter-sel" id="fProject" onchange="renderTable()">
+          <option value="">All Projects</option>
+        </select>
         <select class="filter-sel" id="fArea" onchange="renderTable()">
           <option value="">All Areas</option>
-          <option>Platform</option>
-          <option>Auth</option>
-          <option>Integration</option>
-          <option>UX</option>
         </select>
         <select class="filter-sel" id="fPriority" onchange="renderTable()">
           <option value="">All Priorities</option>
@@ -385,8 +440,8 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
         <select class="filter-sel" id="fStatus" onchange="renderTable()">
           <option value="">All Statuses</option>
           <option>Open</option>
-          <option>Closed</option>
           <option>Blocked</option>
+          <option>Closed</option>
         </select>
       </div>
       <div class="toolbar-right">
@@ -396,18 +451,20 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
     <div class="table-wrap">
       <table>
         <colgroup>
-          <col class="col-num"><col class="col-item"><col class="col-area">
+          <col class="col-num"><col class="col-item"><col class="col-project"><col class="col-area">
           <col class="col-pri"><col class="col-stat"><col class="col-owner">
-          <col class="col-notes"><col class="col-act">
+          <col class="col-due"><col class="col-notes"><col class="col-act">
         </colgroup>
         <thead>
           <tr>
             <th>#</th>
             <th onclick="sortBy('title')">Item <span class="th-icon">↕</span></th>
+            <th onclick="sortBy('project')">Project <span class="th-icon">↕</span></th>
             <th onclick="sortBy('area')">Area <span class="th-icon">↕</span></th>
             <th onclick="sortBy('priority')">Priority <span class="th-icon">↕</span></th>
             <th onclick="sortBy('status')">Status <span class="th-icon">↕</span></th>
             <th onclick="sortBy('owner')">Owner <span class="th-icon">↕</span></th>
+            <th onclick="sortBy('dueDate')">Due <span class="th-icon">↕</span></th>
             <th>Notes</th>
             <th>Actions</th>
           </tr>
@@ -415,6 +472,16 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
         <tbody id="tbody"></tbody>
       </table>
     </div>
+  </div>
+
+  <!-- BOARD PANEL -->
+  <div id="panel-board" class="panel">
+    <div class="toolbar">
+      <div class="toolbar-left">
+        <span style="font-size:12px;color:var(--text-secondary)">Drag a card to change its status.</span>
+      </div>
+    </div>
+    <div class="board" id="board"></div>
   </div>
 
   <!-- CHARTS PANEL -->
@@ -425,12 +492,16 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
         <div class="chart-wrap"><canvas id="chartPriority"></canvas></div>
       </div>
       <div class="chart-card">
+        <div class="chart-title">Items by Status</div>
+        <div class="chart-wrap"><canvas id="chartStatus"></canvas></div>
+      </div>
+      <div class="chart-card">
         <div class="chart-title">Items by Area</div>
         <div class="chart-wrap"><canvas id="chartArea"></canvas></div>
       </div>
       <div class="chart-card">
-        <div class="chart-title">Items by Status</div>
-        <div class="chart-wrap"><canvas id="chartStatus"></canvas></div>
+        <div class="chart-title">Items by Project</div>
+        <div class="chart-wrap"><canvas id="chartProject"></canvas></div>
       </div>
     </div>
     <div class="charts-grid" style="grid-template-columns:2fr 1fr;">
@@ -461,19 +532,22 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
         <input class="form-input" id="f-title" placeholder="Describe the action item…">
       </div>
       <div class="form-row">
-        <label class="form-label">Description</label>
+        <label class="form-label">Notes</label>
         <textarea class="form-textarea" id="f-desc" placeholder="Additional context or next steps…"></textarea>
       </div>
       <div class="form-row-2">
         <div class="form-row" style="margin-bottom:0">
-          <label class="form-label">Area</label>
-          <select class="form-select" id="f-area">
-            <option>Platform</option>
-            <option>Auth</option>
-            <option>Integration</option>
-            <option>UX</option>
-          </select>
+          <label class="form-label">Project</label>
+          <input class="form-input" id="f-project" list="projectList" placeholder="e.g. CDH Platform">
+          <datalist id="projectList"></datalist>
         </div>
+        <div class="form-row" style="margin-bottom:0">
+          <label class="form-label">Area</label>
+          <input class="form-input" id="f-area" list="areaList" placeholder="e.g. Platform, Auth, UX…">
+          <datalist id="areaList"></datalist>
+        </div>
+      </div>
+      <div class="form-row-3" style="margin-top:16px">
         <div class="form-row" style="margin-bottom:0">
           <label class="form-label">Priority</label>
           <select class="form-select" id="f-priority">
@@ -483,8 +557,6 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
             <option>Low</option>
           </select>
         </div>
-      </div>
-      <div class="form-row-2" style="margin-top:16px">
         <div class="form-row" style="margin-bottom:0">
           <label class="form-label">Status</label>
           <select class="form-select" id="f-status">
@@ -494,14 +566,21 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
           </select>
         </div>
         <div class="form-row" style="margin-bottom:0">
-          <label class="form-label">Owner</label>
-          <input class="form-input" id="f-owner" placeholder="Assign to…">
+          <label class="form-label">Due Date</label>
+          <input type="date" class="form-input" id="f-due">
         </div>
+      </div>
+      <div class="form-row" style="margin-top:16px">
+        <label class="form-label">Owner</label>
+        <input class="form-input" id="f-owner" placeholder="Assign to…">
       </div>
     </div>
     <div class="modal-footer">
-      <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
-      <button class="btn btn-primary" onclick="saveItem()">Save Item</button>
+      <div class="modal-footer-meta" id="modal-meta"></div>
+      <div class="modal-footer-actions">
+        <button class="btn btn-outline" onclick="closeModal()">Cancel</button>
+        <button class="btn btn-primary" onclick="saveItem()">Save Item</button>
+      </div>
     </div>
   </div>
 </div>
@@ -511,11 +590,11 @@ td { padding: 12px 14px; font-size: 13px; vertical-align: top; }
 <script>
 // ─── SEED DATA ───────────────────────────────────────────────────────────────
 const SEED = [
-  {id:1,title:"Calendar issue",desc:"Recurring meeting/calendar conflicts affecting CDH scheduling. Identify root cause and resolve.",area:"Platform",priority:"HIGH",status:"Open",owner:""},
-  {id:2,title:"Auth-0 for external logins",desc:"Auth-0 integration required to support external user authentication flows.",area:"Auth",priority:"HIGH",status:"Open",owner:""},
-  {id:3,title:"PwC integration – NB team needs",desc:"Define PricewaterhouseCoopers integration requirements with the NB team and scope delivery.",area:"Integration",priority:"HIGH",status:"Open",owner:""},
-  {id:4,title:"Font size discrepancies",desc:"Inconsistent font sizing across FSA Store / CDH UI. Audit and standardize.",area:"UX",priority:"Medium",status:"Open",owner:""},
-  {id:5,title:"Recurring CDH progress meeting",desc:"Revive recurring cadence with Matt Dallahan, Shivram, Shashi + potential additions (Praneeth, Igloo team). Check with Shashi on cadence and attendees.",area:"Platform",priority:"Medium",status:"Open",owner:""},
+  {id:1,title:"Calendar issue",desc:"Recurring meeting/calendar conflicts affecting CDH scheduling. Identify root cause and resolve.",project:"CDH Platform",area:"Platform",priority:"HIGH",status:"Open",owner:"",dueDate:"2026-07-05",createdAt:"2026-06-02"},
+  {id:2,title:"Auth-0 for external logins",desc:"Auth-0 integration required to support external user authentication flows.",project:"CDH Platform",area:"Auth",priority:"HIGH",status:"Open",owner:"",dueDate:"2026-07-24",createdAt:"2026-06-05"},
+  {id:3,title:"PwC integration – NB team needs",desc:"Define PricewaterhouseCoopers integration requirements with the NB team and scope delivery.",project:"NB Integrations",area:"Integration",priority:"HIGH",status:"Open",owner:"",dueDate:"2026-06-30",createdAt:"2026-06-01"},
+  {id:4,title:"Font size discrepancies",desc:"Inconsistent font sizing across FSA Store / CDH UI. Audit and standardize.",project:"FSA Store UX",area:"UX",priority:"Medium",status:"Open",owner:"",dueDate:"2026-07-18",createdAt:"2026-06-10"},
+  {id:5,title:"Recurring CDH progress meeting",desc:"Revive recurring cadence with Matt Dallahan, Shivram, Shashi + potential additions (Praneeth, Igloo team). Check with Shashi on cadence and attendees.",project:"CDH Operations",area:"Platform",priority:"Medium",status:"Open",owner:"",dueDate:"",createdAt:"2026-06-12"},
 ];
 
 // ─── STATE ───────────────────────────────────────────────────────────────────
@@ -524,17 +603,25 @@ let nextId = 10;
 let sortKey = '';
 let sortDir = 1;
 let charts = {};
+let dragItemId = null;
 
 // ─── STORAGE ─────────────────────────────────────────────────────────────────
 function save() {
-  try { localStorage.setItem('cdh_items', JSON.stringify(items)); localStorage.setItem('cdh_nextId', nextId); } catch(e){}
+  try { localStorage.setItem('atrk_items', JSON.stringify(items)); localStorage.setItem('atrk_nextId', nextId); } catch(e){}
 }
 function load() {
   try {
-    const d = localStorage.getItem('cdh_items');
-    const n = localStorage.getItem('cdh_nextId');
-    if (d) { items = JSON.parse(d); nextId = n ? parseInt(n) : items.length + 10; }
-    else { items = JSON.parse(JSON.stringify(SEED)); nextId = 10; save(); }
+    let d = localStorage.getItem('atrk_items');
+    let n = localStorage.getItem('atrk_nextId');
+    // migrate from legacy CDH tracker storage key if present
+    if (!d) { d = localStorage.getItem('cdh_items'); n = localStorage.getItem('cdh_nextId'); }
+    if (d) {
+      items = JSON.parse(d).map(i => ({ project:'', dueDate:'', createdAt:'', ...i }));
+      nextId = n ? parseInt(n) : items.length + 10;
+      save();
+    } else {
+      items = JSON.parse(JSON.stringify(SEED)); nextId = 10; save();
+    }
   } catch(e) { items = JSON.parse(JSON.stringify(SEED)); nextId = 10; }
 }
 
@@ -545,16 +632,53 @@ function switchTab(name, el) {
   el.classList.add('active');
   document.getElementById('panel-' + name).classList.add('active');
   if (name === 'charts') setTimeout(renderCharts, 50);
+  if (name === 'board') renderBoard();
+}
+
+// ─── DATE HELPERS ────────────────────────────────────────────────────────────
+function todayISO() { return new Date().toISOString().slice(0,10); }
+function isOverdue(item) { return item.dueDate && item.status !== 'Closed' && item.dueDate < todayISO(); }
+function isDueSoon(item) {
+  if (!item.dueDate || item.status === 'Closed') return false;
+  const days = (new Date(item.dueDate) - new Date(todayISO())) / 86400000;
+  return days >= 0 && days <= 3;
+}
+function formatDate(iso) {
+  if (!iso) return '';
+  const d = new Date(iso + 'T00:00:00');
+  return d.toLocaleDateString('en-US', { month:'short', day:'numeric', year:'numeric' });
+}
+
+// ─── DYNAMIC LOOKUPS (Project / Area) ───────────────────────────────────────
+function uniqueValues(key) {
+  return [...new Set(items.map(i => (i[key]||'').trim()).filter(Boolean))].sort();
+}
+function refreshLookups() {
+  // datalists in the modal
+  document.getElementById('projectList').innerHTML = uniqueValues('project').map(v=>`<option value="${esc(v)}">`).join('');
+  document.getElementById('areaList').innerHTML = uniqueValues('area').map(v=>`<option value="${esc(v)}">`).join('');
+  // filter dropdowns
+  fillFilterOptions('fProject', 'project', 'All Projects');
+  fillFilterOptions('fArea', 'area', 'All Areas');
+}
+function fillFilterOptions(selectId, key, allLabel) {
+  const sel = document.getElementById(selectId);
+  const current = sel.value;
+  const values = uniqueValues(key);
+  sel.innerHTML = `<option value="">${allLabel}</option>` + values.map(v=>`<option ${v===current?'selected':''}>${esc(v)}</option>`).join('');
+  if (values.includes(current)) sel.value = current;
 }
 
 // ─── FILTERS ─────────────────────────────────────────────────────────────────
 function getFiltered() {
   const q = document.getElementById('search').value.toLowerCase();
+  const fPr = document.getElementById('fProject').value;
   const fA = document.getElementById('fArea').value;
   const fP = document.getElementById('fPriority').value;
   const fS = document.getElementById('fStatus').value;
   return items.filter(i =>
-    (!q || i.title.toLowerCase().includes(q) || (i.desc||'').toLowerCase().includes(q) || (i.owner||'').toLowerCase().includes(q)) &&
+    (!q || i.title.toLowerCase().includes(q) || (i.desc||'').toLowerCase().includes(q) || (i.owner||'').toLowerCase().includes(q) || (i.project||'').toLowerCase().includes(q)) &&
+    (!fPr || i.project === fPr) &&
     (!fA || i.area === fA) &&
     (!fP || i.priority === fP) &&
     (!fS || i.status === fS)
@@ -562,6 +686,7 @@ function getFiltered() {
 }
 function clearFilters() {
   document.getElementById('search').value = '';
+  document.getElementById('fProject').value = '';
   document.getElementById('fArea').value = '';
   document.getElementById('fPriority').value = '';
   document.getElementById('fStatus').value = '';
@@ -581,31 +706,39 @@ function updateStats() {
   document.getElementById('s-open').textContent = items.filter(i=>i.status==='Open').length;
   document.getElementById('s-blocked').textContent = items.filter(i=>i.status==='Blocked').length;
   document.getElementById('s-critical').textContent = items.filter(i=>i.priority==='CRITICAL').length;
+  document.getElementById('s-overdue').textContent = items.filter(isOverdue).length;
 }
 
 // ─── TABLE ───────────────────────────────────────────────────────────────────
 function renderTable() {
+  refreshLookups();
   updateStats();
   let filtered = getFiltered();
   if (sortKey) {
     filtered = [...filtered].sort((a,b) => {
-      const av = (a[sortKey]||'').toLowerCase(), bv = (b[sortKey]||'').toLowerCase();
+      const av = (a[sortKey]||'').toString().toLowerCase(), bv = (b[sortKey]||'').toString().toLowerCase();
       return av < bv ? -sortDir : av > bv ? sortDir : 0;
     });
   }
   const tb = document.getElementById('tbody');
   if (!filtered.length) {
-    tb.innerHTML = `<tr><td colspan="8" class="no-results">No items match your filters.</td></tr>`;
+    tb.innerHTML = `<tr><td colspan="10" class="no-results">No items match your filters.</td></tr>`;
     return;
   }
-  tb.innerHTML = filtered.map((item, idx) => `
-    <tr>
+  tb.innerHTML = filtered.map((item, idx) => {
+    const overdue = isOverdue(item);
+    const soon = isDueSoon(item);
+    let dueClass = 'none', dueLabel = 'No due date';
+    if (item.dueDate) { dueLabel = formatDate(item.dueDate); dueClass = overdue ? 'overdue' : (soon ? 'soon' : ''); }
+    return `
+    <tr class="${overdue?'is-overdue':''}">
       <td class="td-num">${idx+1}</td>
       <td>
         <div class="td-title">${esc(item.title)}</div>
-        ${item.desc ? `<div class="td-desc">${esc(item.desc)}</div>` : ''}
+        ${item.createdAt ? `<div class="td-meta">Added ${formatDate(item.createdAt)}</div>` : ''}
       </td>
-      <td><span style="font-size:12px;color:var(--text-secondary);background:var(--surface);border:1px solid var(--border);border-radius:20px;padding:2px 8px">${esc(item.area)}</span></td>
+      <td><input class="inline-input" value="${esc(item.project||'')}" placeholder="Project…" onblur="quickEdit(${item.id},'project',this.value)"></td>
+      <td><input class="inline-input" value="${esc(item.area||'')}" placeholder="Area…" onblur="quickEdit(${item.id},'area',this.value)"></td>
       <td>
         <select class="inline-sel" onchange="quickEdit(${item.id},'priority',this.value)">
           ${['CRITICAL','HIGH','Medium','Low'].map(p=>`<option ${item.priority===p?'selected':''}>${p}</option>`).join('')}
@@ -617,7 +750,8 @@ function renderTable() {
         </select>
       </td>
       <td><input class="inline-input" value="${esc(item.owner||'')}" placeholder="Assign…" onblur="quickEdit(${item.id},'owner',this.value)"></td>
-      <td style="font-size:12px;color:var(--text-secondary)">${esc(item.desc||'—')}</td>
+      <td><span class="due-cell ${dueClass}">${dueLabel}</span></td>
+      <td class="td-notes">${esc(item.desc||'—')}</td>
       <td>
         <div class="row-actions">
           <button class="icon-btn" onclick="editItem(${item.id})" title="Edit">✏️</button>
@@ -625,7 +759,8 @@ function renderTable() {
         </div>
       </td>
     </tr>
-  `).join('');
+  `;
+  }).join('');
 }
 
 function esc(s) {
@@ -634,31 +769,106 @@ function esc(s) {
 
 function quickEdit(id, key, val) {
   const item = items.find(i=>i.id===id);
-  if (item) { item[key] = val; save(); updateStats(); }
+  if (item) {
+    item[key] = val; save(); updateStats();
+    if (['project','area'].includes(key)) refreshLookups();
+    if (document.getElementById('panel-charts').classList.contains('active')) renderCharts();
+    if (document.getElementById('panel-board').classList.contains('active')) renderBoard();
+  }
+}
+
+// ─── BOARD (KANBAN) ──────────────────────────────────────────────────────────
+const BOARD_COLS = [
+  { key:'Open', label:'Open', dot:'#185FA5' },
+  { key:'Blocked', label:'Blocked', dot:'#A32D2D' },
+  { key:'Closed', label:'Closed', dot:'#375623' },
+];
+function initials(name) {
+  if (!name) return '—';
+  return name.trim().split(/\s+/).slice(0,2).map(p=>p[0].toUpperCase()).join('');
+}
+function renderBoard() {
+  const board = document.getElementById('board');
+  board.innerHTML = BOARD_COLS.map(col => {
+    const colItems = items.filter(i => i.status === col.key);
+    const cards = colItems.length ? colItems.map(item => {
+      const overdue = isOverdue(item);
+      return `
+      <div class="board-card" draggable="true"
+           ondragstart="dragStart(event,${item.id})" ondragend="dragEnd(event)"
+           onclick="editItem(${item.id})">
+        <div class="board-card-title">${esc(item.title)}</div>
+        <div class="board-card-tags">
+          ${item.project ? `<span class="tag-pill project">${esc(item.project)}</span>` : ''}
+          ${item.area ? `<span class="tag-pill">${esc(item.area)}</span>` : ''}
+          <span class="badge ${item.priority}">${item.priority}</span>
+        </div>
+        <div class="board-card-foot">
+          <div class="board-card-owner">
+            <div class="board-avatar">${initials(item.owner)}</div>
+            <span>${esc(item.owner || 'Unassigned')}</span>
+          </div>
+          <span class="due-cell ${overdue?'overdue':(isDueSoon(item)?'soon':'none')}">${item.dueDate ? formatDate(item.dueDate) : ''}</span>
+        </div>
+      </div>`;
+    }).join('') : `<div class="board-empty">No items</div>`;
+    return `
+    <div class="board-col" ondragover="dragOver(event)" ondragleave="dragLeave(event)" ondrop="drop(event,'${col.key}')">
+      <div class="board-col-head">
+        <div class="board-col-title"><span class="board-col-dot" style="background:${col.dot}"></span>${col.label}</div>
+        <div class="board-col-count">${colItems.length}</div>
+      </div>
+      <div class="board-cards">${cards}</div>
+    </div>`;
+  }).join('');
+}
+function dragStart(e, id) { dragItemId = id; e.target.classList.add('dragging'); e.dataTransfer.effectAllowed = 'move'; }
+function dragEnd(e) { e.target.classList.remove('dragging'); }
+function dragOver(e) { e.preventDefault(); e.currentTarget.classList.add('drag-over'); }
+function dragLeave(e) { e.currentTarget.classList.remove('drag-over'); }
+function drop(e, status) {
+  e.preventDefault();
+  e.currentTarget.classList.remove('drag-over');
+  if (dragItemId == null) return;
+  const item = items.find(i=>i.id===dragItemId);
+  if (item && item.status !== status) {
+    item.status = status; save(); updateStats(); showToast(`Moved to ${status}.`);
+  }
+  dragItemId = null;
+  renderBoard();
+  if (document.getElementById('panel-table').classList.contains('active')) renderTable();
 }
 
 // ─── MODAL ───────────────────────────────────────────────────────────────────
 function openModal(id) {
+  refreshLookups();
   document.getElementById('overlay').classList.add('open');
+  const meta = document.getElementById('modal-meta');
   if (id) {
     const item = items.find(i=>i.id===id);
     document.getElementById('modal-title').textContent = 'Edit Action Item';
     document.getElementById('edit-id').value = id;
     document.getElementById('f-title').value = item.title;
     document.getElementById('f-desc').value = item.desc||'';
-    document.getElementById('f-area').value = item.area;
+    document.getElementById('f-project').value = item.project||'';
+    document.getElementById('f-area').value = item.area||'';
     document.getElementById('f-priority').value = item.priority;
     document.getElementById('f-status').value = item.status;
     document.getElementById('f-owner').value = item.owner||'';
+    document.getElementById('f-due').value = item.dueDate||'';
+    meta.textContent = item.createdAt ? `Added ${formatDate(item.createdAt)}` : '';
   } else {
     document.getElementById('modal-title').textContent = 'Add Action Item';
     document.getElementById('edit-id').value = '';
     document.getElementById('f-title').value = '';
     document.getElementById('f-desc').value = '';
-    document.getElementById('f-area').value = 'Platform';
+    document.getElementById('f-project').value = '';
+    document.getElementById('f-area').value = '';
     document.getElementById('f-priority').value = 'HIGH';
     document.getElementById('f-status').value = 'Open';
     document.getElementById('f-owner').value = '';
+    document.getElementById('f-due').value = '';
+    meta.textContent = '';
   }
 }
 function closeModal() { document.getElementById('overlay').classList.remove('open'); }
@@ -672,21 +882,24 @@ function saveItem() {
   const payload = {
     title,
     desc: document.getElementById('f-desc').value.trim(),
-    area: document.getElementById('f-area').value,
+    project: document.getElementById('f-project').value.trim(),
+    area: document.getElementById('f-area').value.trim(),
     priority: document.getElementById('f-priority').value,
     status: document.getElementById('f-status').value,
     owner: document.getElementById('f-owner').value.trim(),
+    dueDate: document.getElementById('f-due').value,
   };
   if (editId) {
     const item = items.find(i=>i.id===parseInt(editId));
     if (item) Object.assign(item, payload);
     showToast('Item updated.');
   } else {
-    items.push({ id: nextId++, ...payload });
+    items.push({ id: nextId++, createdAt: todayISO(), ...payload });
     showToast('Item added.');
   }
   save(); closeModal(); renderTable();
   if (document.getElementById('panel-charts').classList.contains('active')) renderCharts();
+  if (document.getElementById('panel-board').classList.contains('active')) renderBoard();
 }
 
 function deleteItem(id) {
@@ -694,15 +907,16 @@ function deleteItem(id) {
   items = items.filter(i=>i.id!==id);
   save(); renderTable(); showToast('Item deleted.');
   if (document.getElementById('panel-charts').classList.contains('active')) renderCharts();
+  if (document.getElementById('panel-board').classList.contains('active')) renderBoard();
 }
 
 // ─── CHARTS ──────────────────────────────────────────────────────────────────
 const PRI_COLORS = { CRITICAL:'#7B0000', HIGH:'#C00000', Medium:'#E97132', Low:'#548235' };
 const STAT_COLORS = { Open:'#185FA5', Closed:'#375623', Blocked:'#A32D2D' };
-const AREA_COLORS = ['#2E6BE6','#7B3FB5','#E97132','#185FA5','#C00000','#548235'];
+const PALETTE = ['#2E6BE6','#7B3FB5','#E97132','#185FA5','#C00000','#548235','#B8590A','#0F9B8E','#8A5A2E','#5A6A85'];
 
 function count(arr, key) {
-  return arr.reduce((acc,i)=>{acc[i[key]]=(acc[i[key]]||0)+1;return acc;},{});
+  return arr.reduce((acc,i)=>{const k=i[key]||'Unassigned'; acc[k]=(acc[k]||0)+1;return acc;},{});
 }
 
 function destroyChart(key) { if (charts[key]) { charts[key].destroy(); delete charts[key]; } }
@@ -720,16 +934,6 @@ function renderCharts() {
     options:{ ...OPTS, cutout:'65%' }
   });
 
-  // Area bar
-  destroyChart('area');
-  const ac = count(items,'area');
-  const aLabels = Object.keys(ac);
-  charts.area = new Chart(document.getElementById('chartArea'), {
-    type:'bar',
-    data:{ labels:aLabels, datasets:[{ data:aLabels.map(l=>ac[l]), backgroundColor:AREA_COLORS, borderRadius:4 }] },
-    options:{ ...OPTS, plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true, ticks:{ stepSize:1 }, grid:{ color:'#EEE' } }, x:{ grid:{ display:false } } } }
-  });
-
   // Status donut
   destroyChart('status');
   const sc = count(items,'status');
@@ -740,9 +944,29 @@ function renderCharts() {
     options:{ ...OPTS, cutout:'65%' }
   });
 
+  // Area bar
+  destroyChart('area');
+  const ac = count(items,'area');
+  const aLabels = Object.keys(ac);
+  charts.area = new Chart(document.getElementById('chartArea'), {
+    type:'bar',
+    data:{ labels:aLabels, datasets:[{ data:aLabels.map(l=>ac[l]), backgroundColor:PALETTE, borderRadius:4 }] },
+    options:{ ...OPTS, plugins:{ legend:{ display:false } }, scales:{ y:{ beginAtZero:true, ticks:{ stepSize:1 }, grid:{ color:'#EEE' } }, x:{ grid:{ display:false } } } }
+  });
+
+  // Project bar
+  destroyChart('project');
+  const prc = count(items,'project');
+  const prLabels = Object.keys(prc);
+  charts.project = new Chart(document.getElementById('chartProject'), {
+    type:'bar',
+    data:{ labels:prLabels, datasets:[{ data:prLabels.map(l=>prc[l]), backgroundColor:PALETTE.slice().reverse(), borderRadius:4 }] },
+    options:{ ...OPTS, indexAxis:'y', plugins:{ legend:{ display:false } }, scales:{ x:{ beginAtZero:true, ticks:{ stepSize:1 }, grid:{ color:'#EEE' } }, y:{ grid:{ display:false } } } }
+  });
+
   // Priority × Area stacked bar
   destroyChart('matrix');
-  const areas = [...new Set(items.map(i=>i.area))];
+  const areas = [...new Set(items.map(i=>i.area||'Unassigned'))];
   const priorities = ['CRITICAL','HIGH','Medium','Low'];
   charts.matrix = new Chart(document.getElementById('chartMatrix'), {
     type:'bar',
@@ -750,7 +974,7 @@ function renderCharts() {
       labels: areas,
       datasets: priorities.map(p=>({
         label:p,
-        data: areas.map(a=>items.filter(i=>i.area===a&&i.priority===p).length),
+        data: areas.map(a=>items.filter(i=>(i.area||'Unassigned')===a&&i.priority===p).length),
         backgroundColor: PRI_COLORS[p],
         borderRadius:3,
       }))
@@ -775,13 +999,13 @@ function renderCharts() {
 
 // ─── EXPORT EXCEL ────────────────────────────────────────────────────────────
 function exportExcel() {
-  const rows = [['#','Title','Description','Area','Priority','Status','Owner']];
-  items.forEach((item,i)=>rows.push([i+1,item.title,item.desc||'',item.area,item.priority,item.status,item.owner||'']));
+  const rows = [['#','Title','Project','Area','Priority','Status','Owner','Due Date','Notes']];
+  items.forEach((item,i)=>rows.push([i+1,item.title,item.project||'',item.area||'',item.priority,item.status,item.owner||'',item.dueDate?formatDate(item.dueDate):'',item.desc||'']));
   const ws = XLSX.utils.aoa_to_sheet(rows);
-  ws['!cols'] = [{wch:4},{wch:32},{wch:45},{wch:14},{wch:10},{wch:10},{wch:16}];
+  ws['!cols'] = [{wch:4},{wch:32},{wch:18},{wch:14},{wch:10},{wch:10},{wch:16},{wch:14},{wch:40}];
   const wb = XLSX.utils.book_new();
-  XLSX.utils.book_append_sheet(wb, ws, 'CDH Action Items');
-  XLSX.writeFile(wb, 'CDH_Action_Items.xlsx');
+  XLSX.utils.book_append_sheet(wb, ws, 'Action Items');
+  XLSX.writeFile(wb, 'Action_Items.xlsx');
   showToast('Excel exported!');
 }
 
@@ -792,31 +1016,31 @@ function exportPDF() {
   doc.setFillColor(15,33,64);
   doc.rect(0,0,297,20,'F');
   doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.setTextColor(255,255,255);
-  doc.text('CDH Action Item Tracker – NationsBenefits', 14, 13);
+  doc.text('Action Tracker – NationsBenefits', 14, 13);
   doc.setFontSize(9); doc.setFont('helvetica','normal'); doc.setTextColor(180,195,220);
   doc.text('Generated: ' + new Date().toLocaleDateString('en-US',{year:'numeric',month:'long',day:'numeric'}), 220, 13);
 
-  const rows = items.map((item,i)=>[i+1,item.title,item.area,item.priority,item.status,item.owner||'—',item.desc||'—']);
+  const rows = items.map((item,i)=>[i+1,item.title,item.project||'—',item.area||'—',item.priority,item.status,item.owner||'—',item.dueDate?formatDate(item.dueDate):'—',item.desc||'—']);
   doc.autoTable({
     startY: 26,
-    head: [['#','Title','Area','Priority','Status','Owner','Notes']],
+    head: [['#','Title','Project','Area','Priority','Status','Owner','Due Date','Notes']],
     body: rows,
-    styles:{ font:'helvetica', fontSize:9, cellPadding:3 },
-    headStyles:{ fillColor:[30,52,100], textColor:255, fontStyle:'bold', fontSize:9 },
+    styles:{ font:'helvetica', fontSize:8.5, cellPadding:3 },
+    headStyles:{ fillColor:[30,52,100], textColor:255, fontStyle:'bold', fontSize:8.5 },
     alternateRowStyles:{ fillColor:[245,247,250] },
     columnStyles:{
-      0:{cellWidth:8},1:{cellWidth:52},2:{cellWidth:22},
-      3:{cellWidth:18},4:{cellWidth:18},5:{cellWidth:22},6:{cellWidth:100}
+      0:{cellWidth:7},1:{cellWidth:40},2:{cellWidth:26},3:{cellWidth:18},
+      4:{cellWidth:16},5:{cellWidth:16},6:{cellWidth:20},7:{cellWidth:18},8:{cellWidth:78}
     },
     didParseCell(data) {
-      if (data.section==='body' && data.column.index===3) {
+      if (data.section==='body' && data.column.index===4) {
         const v=data.cell.raw;
         if(v==='CRITICAL'){ data.cell.styles.fillColor=[123,0,0]; data.cell.styles.textColor=[255,255,255]; data.cell.styles.fontStyle='bold'; }
         else if(v==='HIGH'){ data.cell.styles.fillColor=[192,0,0]; data.cell.styles.textColor=[255,255,255]; data.cell.styles.fontStyle='bold'; }
         else if(v==='Medium'){ data.cell.styles.fillColor=[254,233,214]; data.cell.styles.textColor=[133,79,11]; }
         else if(v==='Low'){ data.cell.styles.fillColor=[226,239,218]; data.cell.styles.textColor=[55,86,35]; }
       }
-      if (data.section==='body' && data.column.index===4) {
+      if (data.section==='body' && data.column.index===5) {
         const v=data.cell.raw;
         if(v==='Open'){ data.cell.styles.fillColor=[222,234,241]; data.cell.styles.textColor=[24,95,165]; }
         else if(v==='Blocked'){ data.cell.styles.fillColor=[252,235,235]; data.cell.styles.textColor=[163,45,45]; data.cell.styles.fontStyle='bold'; }
@@ -830,7 +1054,7 @@ function exportPDF() {
     doc.setFontSize(8); doc.setTextColor(150);
     doc.text(`Page ${p} of ${pageCount}`, 14, doc.internal.pageSize.height-8);
   }
-  doc.save('CDH_Action_Items.pdf');
+  doc.save('Action_Items.pdf');
   showToast('PDF exported!');
 }
 
